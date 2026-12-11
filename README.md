@@ -1,6 +1,8 @@
 # qnxrun
 
-**`cargo run` for QNX 8.0.** One command compiles your program, delivers it to a QNX 8.0 target in QEMU, streams its output and hands its exit code back to your shell, from a Mac or a Linux x86_64 machine.
+A developer on a Mac writes a QNX program and cannot run it. [QNX's own release notes](https://www.qnx.com/developers/docs/relnotes8.0/com.qnx.doc.release_notes/topic/sdp8_rn.html) say the SDP "isn't supported on macOS anymore" and "isn't supported on host systems that use ARM processors". Getting that program's exit code back means building an image, booting QEMU, and setting up a network and ssh, or opening the IDE. On 2 November 2026 we searched GitHub and found no public test runner for QNX 8.0, only setup containers.
+
+**One command closes that loop.** It compiles the program, delivers it to a QNX 8.0 target in QEMU, streams its output and hands its exit code back to the shell, from a Mac or a Linux x86_64 machine.
 
 **Demo video:** https://youtu.be/hZ9zgVasOr0 (every command in it ran during the recording, against QNX 8.0.0 x86_64 in QEMU).
 
@@ -13,11 +15,7 @@ $ echo $?
 7
 ```
 
-## The problem
-
-The QNX SDP is a Linux/Windows x86_64 toolchain. [QNX's own release notes](https://www.qnx.com/developers/docs/relnotes8.0/com.qnx.doc.release_notes/topic/sdp8_rn.html) say it "isn't supported on macOS anymore" and "isn't supported on host systems that use ARM processors". Even on a supported Linux host, getting from "I wrote code" to "it ran on the target and I have the exit code" means building an image, booting QEMU, setting up a network and ssh, or opening the IDE. We found no public GitHub Action or test runner for QNX 8.0, only setup containers.
-
-qnxrun closes that loop:
+## What the one command does
 
 - the SDP runs in a Docker container on a volume, **read-only**: qnxrun never writes to your SDP or your license;
 - the target is a QNX 8.0 image made with `mkqnximage`, with a small agent compiled by `qcc` baked in, cached per user and booted in QEMU with `-snapshot`;
