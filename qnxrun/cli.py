@@ -217,13 +217,22 @@ def cmd_test(args):
     console_path = args.console or "qnxrun-console.log"
     instance = target.test_instance()
     cases = []
+    step = "qnx target boot"
     try:
         with tempfile.TemporaryDirectory(dir=target.cache_root()) as work:
-            binaries = [resolve_binary(b, work) for b in args.binaries]
+            binaries = []
+            for b in args.binaries:
+                step = os.path.basename(b)
+                binaries.append(resolve_binary(b, work))
+            step = "qnx target boot"
             say("clean boot of the QNX target")
             instance.start(target.ensure_image())
             with instance.session() as serial:
                 cases = [run_case(serial, b, args.timeout) for b in binaries]
+    except Exception as e:
+        # A suite that never ran must not reach CI as an empty, green JUnit file.
+        cases.append({"name": step, "status": "error", "message": str(e) or type(e).__name__, "output": ""})
+        raise
     finally:
         instance.stop()
         if instance.console.exists():

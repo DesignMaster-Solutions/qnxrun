@@ -195,6 +195,15 @@ with patch("qnxrun.cli.sdp.compile_c", side_effect=compile_native):
         self.assertEqual(second.find("system-out").text, "second\n")
         self.assertIn("1 passed, 1 failed", p.stdout)
 
+    def test_missing_input_is_a_junit_error_not_an_empty_green_suite(self):
+        p, junit, _ = self.run_mode(self.prog("ok", "true"), self.root / "absent.c")
+        self.assertEqual(p.returncode, 125, p.stdout + p.stderr)
+        suite = ET.parse(junit).getroot()
+        self.assertEqual((suite.get("tests"), suite.get("errors")), ("1", "1"), ET.tostring(suite))
+        case = suite.find("testcase")
+        self.assertEqual(case.get("name"), "absent.c")
+        self.assertIn("no such file", case.find("error").get("message"))
+
     def test_timeout_is_a_failure(self):
         p, junit, _ = self.run_mode(self.prog("stuck", "while :; do sleep 1; done"), extra=("--timeout", "1"))
         self.assertEqual(p.returncode, 1, p.stdout + p.stderr)

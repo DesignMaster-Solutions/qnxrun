@@ -116,6 +116,8 @@ A new session first sends `^C`, which makes a stale agent kill its child and lea
 
 Everything below was run, and every check was first seen failing. Results and the exact commands are in [docs/verification.md](docs/verification.md).
 
+**12 December: a suite that never ran no longer writes a green JUnit file.** A missing input, a `qcc` error or a failed boot used to leave `tests="0" errors="0"` next to exit 125; the step that stopped the suite is now a JUnit error. [Record](docs/verification.md#missing-or-uncompilable-input-in-qnxrun-test-12-december-2026).
+
 **12 December: a failing source file can no longer disappear behind another file with the same name.** A suite containing `first/check.c` (exit 7) and `second/check.c` (exit 0) previously compiled both into the same path, ran the second program twice and reported two passes. Each compilation now has its own temporary directory. The [regression record](docs/verification.md#same-named-c-sources-12-december-2026) shows the failure before the fix and verifies one failure, one pass, and both outputs in JUnit. This is a controlled reproducer, not an external user report.
 
 - **Stub suite, no SDP needed** (this repository's CI on Ubuntu and macOS): `python -m unittest discover -s tests -t .`. Docker and QEMU are replaced by stubs, but the **real agent** is compiled natively and driven through a real pty, so the protocol, hashing, timeout, signals and streaming are the production code. A man-in-the-middle proxy (`tests/proxy.py`) damages the serial traffic.

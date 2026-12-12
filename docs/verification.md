@@ -2,6 +2,12 @@
 
 What was run, where, and what came back. Every check below was seen failing before it was accepted as passing. The original target runs are from November 2–3, 2026; later regressions are dated separately below. No timing is recorded here on purpose: qnxrun publishes no measurement of QNX.
 
+## Missing or uncompilable input in `qnxrun test` (12 December 2026)
+
+`qnxrun test ok absent.c --junit junit.xml` exited 125, but the JUnit file it left behind was `<testsuite name="qnxrun" tests="0" failures="0" errors="0" />`. A CI job that publishes the JUnit report and does not gate on the exit code would see an empty, green suite. The same happened when `qcc` rejected a source or the target failed to boot, because those errors occur before any test case exists.
+
+`cmd_test` now records the step that stopped the suite as a JUnit `error` (the input's file name, or `qnx target boot`) before the exit code propagates. Regression test `TestMode.test_missing_input_is_a_junit_error_not_an_empty_green_suite` failed first (`tests="0" errors="0"`) and passes after the fix: exit 125, `tests="1" errors="1"`, case `absent.c`, message `no such file`. The full stub suite passed: 60 tests, with 9 QNX e2e tests skipped by that command. This failure happens on the host before boot, so no QNX target run was needed or claimed. It supports the [Technological Implementation criterion](https://qnx.devpost.com/rules) for the [submitted qnxrun project](https://devpost.com/software/qnxrun).
+
 ## Same-named C sources (12 December 2026)
 
 A developer testing two modules can have `first/check.c` and `second/check.c`. `resolve_binary` previously used only the filename stem for its output. Because `test` compiles the whole suite before executing it, the second compilation replaced the first. In the reproducer the first program prints `first` and exits 7; the second prints `second` and exits 0.
