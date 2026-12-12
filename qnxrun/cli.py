@@ -48,7 +48,8 @@ def resolve_binary(path, workdir):
         raise TargetError(f"no such file: {path}")
     if not path.endswith(".c"):
         return path
-    out = pathlib.Path(workdir) / pathlib.Path(path).stem
+    # A suite may contain a/check.c and b/check.c: keep both compiled programs.
+    out = pathlib.Path(tempfile.mkdtemp(dir=workdir)) / pathlib.Path(path).stem
     if sdp.compile_c(path, out) != 0:
         raise TargetError(f"qcc failed for {path}")
     return str(out)

@@ -1,6 +1,50 @@
 # Verification record
 
-What was run, where, and what came back. Every check below was seen failing before it was accepted as passing. Dates are November 2–3, 2026. No timing is recorded here on purpose: qnxrun publishes no measurement of QNX.
+What was run, where, and what came back. Every check below was seen failing before it was accepted as passing. The original target runs are from November 2–3, 2026; later regressions are dated separately below. No timing is recorded here on purpose: qnxrun publishes no measurement of QNX.
+
+## Same-named C sources (12 December 2026)
+
+A developer testing two modules can have `first/check.c` and `second/check.c`. `resolve_binary` previously used only the filename stem for its output. Because `test` compiles the whole suite before executing it, the second compilation replaced the first. In the reproducer the first program prints `first` and exits 7; the second prints `second` and exits 0.
+
+Run the regression, without an SDP:
+
+```sh
+python3 -m unittest tests.test_host.TestMode.test_same_named_c_sources_do_not_overwrite_each_other -v
+```
+
+Before the fix, this assertion failed (`0 != 1`), with the actual CLI output:
+
+```text
+second
+PASS check rc=0
+second
+PASS check rc=0
+2 passed, 0 failed
+```
+
+After the fix the same test passes. It requires CLI exit 1, JUnit `tests="2" failures="1" errors="0"`, a first case with exit 7 and output `first`, and a second passing case with output `second`. Both test sources are compiled by the host C compiler; only `sdp.compile_c` is replaced. The real CLI, native agent, serial transport and JUnit writer execute through the existing QEMU stand-in. A shebang launcher lets the agent execute the native compiler output on macOS as well as Linux; this does not claim that a Mach-O binary runs on QNX.
+
+The production fix creates a distinct output directory for every source compilation inside the existing temporary workspace. Its enclosing context still removes the workspace when the run finishes. Prebuilt binaries keep their original path.
+
+### QNX target A/B
+
+The same collision was also reproduced on QNX 8.0.0 x86_64 in QEMU on 12 December. Both [first/check.c](evidence/same-name/first/check.c) and [second/check.c](evidence/same-name/second/check.c) were compiled with the licensed SDP's `qcc`. Each prints its target OS and exits with its own code. The old host code came from `git archive aa5f04d`; the corrected host used the same cached QNX image and compiler.
+
+```sh
+python3 qnxrun.py test docs/evidence/same-name/first/check.c \
+  docs/evidence/same-name/second/check.c --timeout 15 \
+  --junit /tmp/qnxrun-same-name.xml --console /tmp/qnxrun-same-name-console.log
+# Expected command exit: 1, because the first fixture deliberately exits 7.
+```
+
+| Observation | Before | After |
+|---|---|---|
+| First program actually run | SECOND, exit 0 | FIRST, exit 7 |
+| Second program actually run | SECOND, exit 0 | SECOND, exit 0 |
+| Suite exit | 0 | 1 |
+| JUnit | 2 tests, 0 failures | 2 tests, 1 failure |
+
+The actual [before JUnit](evidence/same-name/before.xml) and [after JUnit](evidence/same-name/after.xml) retain the target's `QNX 8.0.0` output. The full stub suite also passed: 50 tests, with 9 QNX e2e tests skipped by that command. This scoped A/B does not claim a rerun of those nine tests or an external user trial. It supports the [Technological Implementation criterion](https://qnx.devpost.com/rules) for the [submitted qnxrun project](https://devpost.com/software/qnxrun).
 
 ## Environment
 

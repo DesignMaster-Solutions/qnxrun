@@ -2,7 +2,9 @@
 import pathlib
 import xml.etree.ElementTree as ET
 
-from .support import Stubbed, script
+from unittest.mock import patch
+
+from .support import REPO, Stubbed, script
 
 CLT = r'''#!/bin/sh
 # Stub of qnxsoftwarecenter_clt: as careless with secrets as a real tool could be.
@@ -151,6 +153,46 @@ class TestMode(Stubbed):
         cases = ET.parse(junit).getroot().findall("testcase")
         self.assertIn("rc 3", cases[0].find("failure").get("message"))
         self.assertIsNone(cases[1].find("failure"))
+        self.assertIn("1 passed, 1 failed", p.stdout)
+
+    def test_same_named_c_sources_do_not_overwrite_each_other(self):
+        # Compile real C natively; the production agent and serial transport still run.
+        sources = []
+        for folder, code in (("first", 7), ("second", 0)):
+            directory = self.root / folder
+            directory.mkdir(exist_ok=True)
+            source = directory / "check.c"
+            source.write_text(f'#include <stdio.h>\nint main(void) {{ puts("{folder}"); return {code}; }}\n')
+            sources.append(source)
+        driver = self.root / "native-compile-driver.py"
+        driver.write_text(f'''import pathlib, shlex, subprocess, sys
+from unittest.mock import patch
+sys.path.insert(0, {str(REPO)!r})
+from qnxrun import cli
+
+def compile_native(source, out):
+    pathlib.Path(out).parent.mkdir(parents=True, exist_ok=True)
+    native = str(out) + ".native"
+    rc = subprocess.run(["cc", source, "-o", native]).returncode
+    if rc == 0:
+        # The QNX agent deliberately accepts ELF/shebang only, not host Mach-O.
+        pathlib.Path(out).write_text("#!/bin/sh\\nexec " + shlex.quote(native) + "\\n")
+        pathlib.Path(out).chmod(0o755)
+    return rc
+
+with patch("qnxrun.cli.sdp.compile_c", side_effect=compile_native):
+    sys.exit(cli.main())
+''')
+        with patch("tests.support.ENTRY", driver):
+            p, junit, _ = self.run_mode(*sources)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        suite = ET.parse(junit).getroot()
+        self.assertEqual((suite.get("tests"), suite.get("failures"), suite.get("errors")), ("2", "1", "0"), p.stdout + p.stderr + ET.tostring(suite, encoding="unicode"))
+        first, second = suite.findall("testcase")
+        self.assertIn("rc 7", first.find("failure").get("message"))
+        self.assertEqual(first.find("system-out").text, "first\n")
+        self.assertIsNone(second.find("failure"))
+        self.assertEqual(second.find("system-out").text, "second\n")
         self.assertIn("1 passed, 1 failed", p.stdout)
 
     def test_timeout_is_a_failure(self):
